@@ -1,16 +1,52 @@
+import os
+import re
 import sqlite3
 from datetime import datetime
-from flask import Flask, render_template, request
+from functools import wraps
+
+from flask import (Flask, render_template, request, redirect, url_for,
+                   session, flash, abort)
+from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-DB = "marauder.db"
+# Signs the session cookie so users can't fake being logged in.
+# In a real deployment, set MARAUDER_SECRET to a long random value.
+app.secret_key = os.environ.get("MARAUDER_SECRET", "dev-only-change-me")
+# Keep the database next to app.py, wherever the app is run from
+DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "marauder.db")
 
+# Password for the demo rep accounts created with the sample data
+DEMO_REP_PASSWORD = "marauder123"
+
+
+# ---------- Template helpers ----------
 
 @app.template_filter("initials")
 def initials(name):
     # First letter of each word, up to 3: "Praise in Motion" -> "PIM"
     return "".join(w[0] for w in name.split()[:3]).upper()
 
+
+def pretty_date(value):
+    # "2026-12-08" -> "Tue, Dec 8"
+    d = datetime.strptime(value, "%Y-%m-%d")
+    return f"{d:%a, %b} {d.day}"
+
+
+def pretty_time(value):
+    # "18:00" -> "6:00 PM"
+    if not value:
+        return ""
+    t = datetime.strptime(value, "%H:%M")
+    return t.strftime("%I:%M %p").lstrip("0")
+
+
+def slugify(name):
+    # "Chess Club" -> "chess-club" (used for demo rep emails)
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+# ---------- Database ----------
 
 def get_db():
     conn = sqlite3.connect(DB)
@@ -46,6 +82,26 @@ def init_db():
         FOREIGN KEY (org_id) REFERENCES Organization(org_id) ON DELETE CASCADE
     )
     """)
+    conn.execute("""
+    CREATE TABLE IF NOT EXISTS User (
+        user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('student', 'rep')),
+        org_id INTEGER,
+        FOREIGN KEY (org_id) REFERENCES Organization(org_id) ON DELETE SET NULL
+    )
+    """)
+    conn.execute("""
+    CREATE TABLE IF NOT EXISTS Follow (
+        user_id INTEGER NOT NULL,
+        org_id INTEGER NOT NULL,
+        PRIMARY KEY (user_id, org_id),
+        FOREIGN KEY (user_id) REFERENCES User(user_id) ON DELETE CASCADE,
+        FOREIGN KEY (org_id) REFERENCES Organization(org_id) ON DELETE CASCADE
+    )
+    """)
 
     if conn.execute("SELECT COUNT(*) FROM Organization").fetchone()[0] == 0:
         conn.executemany("""
@@ -64,28 +120,82 @@ def init_db():
             ("Chess Club", "Recreation", "Casual games and tournaments, all levels.", "Tue 8 PM", "Student Center", "chess@centralstate.edu", 8, None),
         ])
 
+    ids = {r["name"]: r["org_id"] for r in conn.execute("SELECT org_id, name FROM Organization")}
+
     if conn.execute("SELECT COUNT(*) FROM Event").fetchone()[0] == 0:
-        # Look up org IDs by name so events always link to the right org
-        ids = {r["name"]: r["org_id"] for r in conn.execute("SELECT org_id, name FROM Organization")}
+        # Times are stored as 24-hour "HH:MM" so they sort correctly
         conn.executemany("""
             INSERT INTO Event (org_id, title, description, event_date, start_time, location)
             VALUES (?, ?, ?, ?, ?, ?)""", [
-            (ids["Math Society"], "Finals Study Jam", "Group study and free tutoring before exams. Snacks provided.", "2026-12-08", "5:00 PM", "Math Bldg 204"),
-            (ids["Chess Club"], "Finals Week Blitz Tournament", "Quick games to de-stress before exams.", "2026-12-09", "8:00 PM", "Student Center"),
-            (ids["Caribbean Student Association"], "Caribbean Food Fest", "Taste dishes from across the islands.", "2026-12-11", "5:00 PM", "Student Center"),
-            (ids["Environmental Action Club"], "Campus Cleanup", "Gloves and bags provided. Meet at the Ag Building.", "2026-12-12", "10:00 AM", "Ag Building"),
+            (ids["Math Society"], "Finals Study Jam", "Group study and free tutoring before exams. Snacks provided.", "2026-12-08", "17:00", "Math Bldg 204"),
+            (ids["Chess Club"], "Finals Week Blitz Tournament", "Quick games to de-stress before exams.", "2026-12-09", "20:00", "Student Center"),
+            (ids["Caribbean Student Association"], "Caribbean Food Fest", "Taste dishes from across the islands.", "2026-12-11", "17:00", "Student Center"),
+            (ids["Environmental Action Club"], "Campus Cleanup", "Gloves and bags provided. Meet at the Ag Building.", "2026-12-12", "10:00", "Ag Building"),
         ])
+
+    if conn.execute("SELECT COUNT(*) FROM User").fetchone()[0] == 0:
+        # One demo rep account per organization, e.g. chess-club@rep.demo
+        demo_hash = generate_password_hash(DEMO_REP_PASSWORD)
+        conn.executemany(
+            "INSERT INTO User (name, email, password_hash, role, org_id) VALUES (?, ?, ?, 'rep', ?)",
+            [(f"{name} Rep", f"{slugify(name)}@rep.demo", demo_hash, org_id)
+             for name, org_id in ids.items()])
 
     conn.commit()
     conn.close()
 
+
+# ---------- Login helpers ----------
+
+def current_user():
+    uid = session.get("user_id")
+    if not uid:
+        return None
+    conn = get_db()
+    user = conn.execute("SELECT * FROM User WHERE user_id = ?", (uid,)).fetchone()
+    conn.close()
+    return user
+
+
+@app.context_processor
+def inject_user():
+    # Makes "user" available in every template
+    return {"user": current_user()}
+
+
+def login_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not session.get("user_id"):
+            flash("Please log in first.")
+            return redirect(url_for("login", next=request.path))
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def rep_required(view):
+    @wraps(view)
+    @login_required
+    def wrapped(*args, **kwargs):
+        user = current_user()
+        if user is None or user["role"] != "rep" or user["org_id"] is None:
+            abort(403)  # Forbidden: only reps can see this page
+        return view(*args, **kwargs)
+    return wrapped
+
+
+# ---------- Public pages ----------
 
 @app.route("/")
 def directory():
     q = request.args.get("q", "").strip()
     category = request.args.get("category", "")
     sort = request.args.get("sort", "small")
-    sql = "SELECT * FROM Organization WHERE 1=1"
+    sql = """
+        SELECT Organization.*,
+               (SELECT COUNT(*) FROM Follow WHERE Follow.org_id = Organization.org_id) AS followers
+        FROM Organization WHERE 1=1
+    """
     params = []
     if q:
         sql += " AND (name LIKE ? OR description LIKE ?)"
@@ -110,41 +220,210 @@ def directory():
     spotlight = conn.execute(
         "SELECT * FROM Organization WHERE member_count < 20 ORDER BY RANDOM() LIMIT 3"
     ).fetchall()
+    followed = set()
+    if session.get("user_id"):
+        followed = {r["org_id"] for r in conn.execute(
+            "SELECT org_id FROM Follow WHERE user_id = ?", (session["user_id"],))}
     conn.close()
 
     return render_template("directory.html", orgs=orgs, q=q,
                            category=category, categories=categories,
-                           spotlight=spotlight, sort=sort, active="orgs")
+                           spotlight=spotlight, sort=sort, followed=followed,
+                           active="orgs")
 
 
-@app.route("/events")
-def events():
-    selected = request.args.get("org", "")
+def load_events(where="", params=()):
     sql = """
         SELECT Event.*, Organization.name AS org_name, Organization.category
         FROM Event
         JOIN Organization ON Event.org_id = Organization.org_id
         WHERE Event.event_date >= date('now')
-    """
-    params = []
-    if selected:
-        sql += " AND Event.org_id = ?"
-        params.append(selected)
-    sql += " ORDER BY Event.event_date, Event.start_time"
-
+    """ + where + " ORDER BY Event.event_date, Event.start_time"
     conn = get_db()
-    event_rows = []
+    rows = []
     for row in conn.execute(sql, params).fetchall():
         e = dict(row)
-        # Turn "2026-12-08" into "Tue, Dec 8" for display
-        d = datetime.strptime(e["event_date"], "%Y-%m-%d")
-        e["pretty_date"] = f"{d:%a, %b} {d.day}"
-        event_rows.append(e)
+        e["pretty_date"] = pretty_date(e["event_date"])
+        e["pretty_time"] = pretty_time(e["start_time"])
+        rows.append(e)
+    conn.close()
+    return rows
+
+
+@app.route("/events")
+def events():
+    selected = request.args.get("org", "")
+    if selected:
+        event_rows = load_events(" AND Event.org_id = ?", (selected,))
+    else:
+        event_rows = load_events()
+    conn = get_db()
     orgs = conn.execute("SELECT org_id, name FROM Organization ORDER BY name").fetchall()
     conn.close()
-
     return render_template("events.html", events=event_rows, orgs=orgs,
                            selected=selected, active="events")
+
+
+# ---------- Accounts ----------
+
+@app.route("/register", methods=["GET", "POST"])
+def register():
+    if request.method == "POST":
+        name = request.form["name"].strip()
+        email = request.form["email"].strip().lower()
+        password = request.form["password"]
+        if not name or not email or len(password) < 6:
+            flash("Please fill in every field. Passwords need at least 6 characters.")
+            return render_template("register.html")
+        conn = get_db()
+        try:
+            cur = conn.execute(
+                "INSERT INTO User (name, email, password_hash, role) VALUES (?, ?, ?, 'student')",
+                (name, email, generate_password_hash(password)))
+            conn.commit()
+        except sqlite3.IntegrityError:
+            # The UNIQUE rule on email blocks duplicate accounts
+            conn.close()
+            flash("An account with that email already exists.")
+            return render_template("register.html")
+        session.clear()
+        session["user_id"] = cur.lastrowid
+        conn.close()
+        flash(f"Welcome to MarauderConnect, {name}!")
+        return redirect(url_for("directory"))
+    return render_template("register.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form["email"].strip().lower()
+        password = request.form["password"]
+        conn = get_db()
+        user = conn.execute("SELECT * FROM User WHERE email = ?", (email,)).fetchone()
+        conn.close()
+        # Same message either way, so attackers can't tell which emails exist
+        if user is None or not check_password_hash(user["password_hash"], password):
+            flash("Incorrect email or password.")
+            return render_template("login.html")
+        session.clear()
+        session["user_id"] = user["user_id"]
+        flash(f"Welcome back, {user['name']}!")
+        if user["role"] == "rep":
+            return redirect(url_for("rep_dashboard"))
+        next_page = request.args.get("next", "")
+        # Only follow local paths, never another website
+        if next_page.startswith("/") and not next_page.startswith("//"):
+            return redirect(next_page)
+        return redirect(url_for("directory"))
+    return render_template("login.html")
+
+
+@app.route("/logout")
+def logout():
+    session.clear()
+    flash("You've been logged out.")
+    return redirect(url_for("directory"))
+
+
+# ---------- Follows ----------
+
+@app.route("/follow/<int:org_id>", methods=["POST"])
+@login_required
+def toggle_follow(org_id):
+    conn = get_db()
+    exists = conn.execute("SELECT 1 FROM Follow WHERE user_id = ? AND org_id = ?",
+                          (session["user_id"], org_id)).fetchone()
+    if exists:
+        conn.execute("DELETE FROM Follow WHERE user_id = ? AND org_id = ?",
+                     (session["user_id"], org_id))
+    else:
+        conn.execute("INSERT INTO Follow (user_id, org_id) VALUES (?, ?)",
+                     (session["user_id"], org_id))
+    conn.commit()
+    conn.close()
+    return redirect(request.referrer or url_for("directory"))
+
+
+@app.route("/following")
+@login_required
+def following():
+    conn = get_db()
+    orgs = conn.execute("""
+        SELECT Organization.* FROM Organization
+        JOIN Follow ON Follow.org_id = Organization.org_id
+        WHERE Follow.user_id = ? ORDER BY Organization.name
+    """, (session["user_id"],)).fetchall()
+    conn.close()
+    event_rows = load_events(
+        " AND Event.org_id IN (SELECT org_id FROM Follow WHERE user_id = ?)",
+        (session["user_id"],))
+    return render_template("following.html", orgs=orgs, events=event_rows,
+                           active="following")
+
+
+# ---------- Rep dashboard ----------
+
+@app.route("/rep", methods=["GET", "POST"])
+@rep_required
+def rep_dashboard():
+    user = current_user()
+    org_id = user["org_id"]  # Reps can only ever edit their own org
+    conn = get_db()
+
+    if request.method == "POST":
+        form = request.form
+        if form.get("action") == "update_org":
+            try:
+                members = max(0, int(form.get("member_count") or 0))
+            except ValueError:
+                members = 0
+            instagram = form.get("instagram", "").strip().lstrip("@") or None
+            conn.execute("""
+                UPDATE Organization
+                SET description = ?, category = ?, meeting_time = ?, location = ?,
+                    contact_email = ?, instagram = ?, member_count = ?
+                WHERE org_id = ?""",
+                (form.get("description", "").strip(), form.get("category", "Academic"),
+                 form.get("meeting_time", "").strip() or None,
+                 form.get("location", "").strip() or None,
+                 form.get("contact_email", "").strip() or None,
+                 instagram, members, org_id))
+            flash("Organization profile updated.")
+        elif form.get("action") == "add_event":
+            title = form.get("title", "").strip()
+            event_date = form.get("event_date", "")
+            if not title or not event_date:
+                flash("Events need a title and a date.")
+            else:
+                conn.execute("""
+                    INSERT INTO Event (org_id, title, description, event_date, start_time, location)
+                    VALUES (?, ?, ?, ?, ?, ?)""",
+                    (org_id, title, form.get("description", "").strip(), event_date,
+                     form.get("start_time") or None, form.get("location", "").strip() or None))
+                flash("Event posted.")
+        elif form.get("action") == "delete_event":
+            # "AND org_id = ?" stops a rep from deleting another org's events
+            conn.execute("DELETE FROM Event WHERE event_id = ? AND org_id = ?",
+                         (form.get("event_id"), org_id))
+            flash("Event deleted.")
+        conn.commit()
+        conn.close()
+        return redirect(url_for("rep_dashboard"))
+
+    org = conn.execute("SELECT * FROM Organization WHERE org_id = ?", (org_id,)).fetchone()
+    followers = conn.execute("SELECT COUNT(*) FROM Follow WHERE org_id = ?", (org_id,)).fetchone()[0]
+    categories = ["Academic", "Arts", "Cultural", "Leadership", "Recreation", "Service"]
+    conn.close()
+    org_events = load_events(" AND Event.org_id = ?", (org_id,))
+    return render_template("rep.html", org=org, followers=followers, events=org_events,
+                           categories=categories, active="rep")
+
+
+@app.errorhandler(403)
+def forbidden(_):
+    return render_template("message.html", title="Not allowed",
+                           message="Only organization representatives can view that page."), 403
 
 
 if __name__ == "__main__":

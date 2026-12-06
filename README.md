@@ -12,6 +12,10 @@ A web app that helps Central State University students discover campus organizat
 - **Rising badge** for clubs with fewer than 20 members
 - **Events board** showing upcoming events, filterable by club
 - **Contact links** to each club's email and Instagram
+- **Student accounts**: sign up, log in, and log out (passwords are stored hashed)
+- **Follow clubs** and see a personal "Following" page with upcoming events from those clubs
+- **Follower counts** shown on every club card
+- **Rep dashboard**: organization representatives log in to edit their club's profile, post events, and delete events
 
 ## Built with
 
@@ -44,16 +48,37 @@ A web app that helps Central State University students discover campus organizat
 
 The database (`marauder.db`) and sample data are created automatically the first time the app runs. To reset the data, delete `marauder.db` and run the app again.
 
+## Demo accounts
+
+- **Students:** create an account with **Sign up**.
+- **Organization reps:** every club has a demo rep account. The email is the club name in lowercase with dashes, followed by `@rep.demo`, and the password is `marauder123`. For example:
+  - `chess-club@rep.demo`
+  - `csu-acm-student-chapter@rep.demo`
+  - `praise-in-motion@rep.demo`
+
+## Security notes
+
+- Passwords are hashed with Werkzeug (`generate_password_hash`), never stored as plain text.
+- All SQL uses `?` placeholders to prevent SQL injection.
+- Reps can only edit and delete content for their own organization.
+- Set the `MARAUDER_SECRET` environment variable to a long random value before deploying anywhere public.
+
 ## Project structure
 
 ```
 marauder-connect/
-├── app.py              # Routes, database setup, and sample data
+├── app.py              # Routes, database, accounts, and sample data
 ├── requirements.txt
 └── templates/
-    ├── base.html       # Shared layout, styles, and navigation
-    ├── directory.html  # Organizations page
-    └── events.html     # Events feed
+    ├── base.html         # Shared layout, styles, and navigation
+    ├── directory.html    # Organizations page
+    ├── events.html       # Events feed
+    ├── _event_post.html  # One event post (reused on several pages)
+    ├── following.html    # A student's followed clubs and their events
+    ├── login.html
+    ├── register.html
+    ├── rep.html          # Rep dashboard
+    └── message.html      # Simple message page (e.g. access denied)
 ```
 
 ## Data
