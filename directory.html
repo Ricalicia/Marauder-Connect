@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="hero">
+  <h1>Find your people.</h1>
+  <p>Discover clubs and organizations at Central State.</p>
+  <form class="hero-search" method="get">
+    <input name="q" placeholder="Search clubs, interests, activities..." value="{{ q }}">
+    {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+    <input type="hidden" name="sort" value="{{ sort }}">
+    <button type="submit">Search</button>
+  </form>
+</div>
+
+<div class="chips">
+  <a class="chip {% if not category %}active{% endif %}" href="/?q={{ q }}&sort={{ sort }}">All</a>
+  {% for c in categories %}
+    <a class="chip {% if c == category %}active{% endif %}" href="/?category={{ c }}&q={{ q }}&sort={{ sort }}">{{ c }}</a>
+  {% endfor %}
+</div>
+
+{% if spotlight and not q and not category %}
+  <div class="stories">
+    <h2>Spotlight <small>· smaller orgs worth checking out</small></h2>
+    <div class="story-row">
+      {% for org in spotlight %}
+        <a class="story" href="#org-{{ org.org_id }}">
+          <div class="story-ring">
+            <div class="avatar cat-{{ org.category|lower }}">{{ org.name|initials }}</div>
+          </div>
+          <small>{{ org.name }}</small>
+        </a>
+      {% endfor %}
+    </div>
+  </div>
+{% endif %}
+
+<div class="list-head">
+  <h2 class="section-title">
+    {% if q or category %}{{ orgs|length }} result{{ '' if orgs|length == 1 else 's' }}{% else %}All Organizations{% endif %}
+  </h2>
+  <div class="sorts">
+    {% for key, label in [('small', 'Smaller first'), ('az', 'A-Z'), ('popular', 'Most members')] %}
+      <a class="{% if sort == key %}active{% endif %}" href="/?q={{ q }}&category={{ category }}&sort={{ key }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+<div class="grid">
+  {% for org in orgs %}
+    <div class="card" id="org-{{ org.org_id }}">
+      <div class="cover cat-{{ org.category|lower }}"></div>
+      <div class="card-body">
+        <div class="avatar cat-{{ org.category|lower }}">{{ org.name|initials }}</div>
+        <h3>{{ org.name }}</h3>
+        <div>
+          <span class="pill">{{ org.category }}</span>
+          {% if org.member_count < 20 %}<span class="rising">Rising</span>{% endif %}
+        </div>
+        <div class="stats">
+          <span><strong>{{ org.member_count }}</strong> members</span>
+          {% if org.meeting_time %}<span><strong>{{ org.meeting_time }}</strong></span>{% endif %}
+        </div>
+        <p>{{ org.description }}</p>
+        {% if org.location %}<div class="meta">{{ org.location }}</div>{% endif %}
+        <div class="actions">
+          {% if org.contact_email %}
+            <a class="btn btn-join" href="mailto:{{ org.contact_email }}">Email</a>
+          {% endif %}
+          {% if org.instagram %}
+            <a class="btn btn-ig" href="https://instagram.com/{{ org.instagram }}" target="_blank">Instagram</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <p class="empty">No organizations found. Try another search.</p>
+  {% endfor %}
+</div>
+{% endblock %}

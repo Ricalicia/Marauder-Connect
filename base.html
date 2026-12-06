@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MarauderConnect</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --maroon: #7a1f3d; --maroon-dark: #5e1730; --gold: #c9a227;
+      --bg: #f6f3f4; --text: #1f1f1f; --muted: #7b7b7b; --line: #ece6e8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Poppins", "Segoe UI", Arial, sans-serif; background: var(--bg); color: var(--text); }
+    a { color: inherit; }
+
+    /* Top bar */
+    .topbar { position: sticky; top: 0; z-index: 20; background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
+              border-bottom: 1px solid var(--line); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+    .logo { font-size: 22px; font-weight: 800; color: var(--maroon); text-decoration: none; }
+    .logo span { color: var(--gold); }
+    .nav a { margin-left: 8px; padding: 8px 14px; border-radius: 999px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--muted); }
+    .nav a:hover { background: var(--bg); color: var(--text); }
+    .nav a.active { background: var(--maroon); color: #fff; }
+
+    .container { max-width: 1000px; margin: 0 auto; padding: 24px; }
+
+    /* Hero */
+    .hero { border-radius: 24px; padding: 40px 32px; color: #fff; margin-bottom: 24px; position: relative; overflow: hidden;
+            background: linear-gradient(135deg, var(--maroon) 0%, #a8325a 55%, var(--gold) 100%); }
+    .hero::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%;
+                   background: rgba(255,255,255,.12); }
+    .hero h1 { margin: 0 0 6px; font-size: 32px; font-weight: 800; }
+    .hero p { margin: 0 0 22px; opacity: .92; }
+    .hero-search { display: flex; background: #fff; border-radius: 999px; padding: 6px; max-width: 520px; position: relative; z-index: 1; }
+    .hero-search input { flex: 1; border: none; outline: none; padding: 10px 16px; font: inherit; font-size: 15px; background: transparent; }
+    .hero-search button { border: none; border-radius: 999px; padding: 10px 22px; font: inherit; font-weight: 600;
+                          background: var(--maroon); color: #fff; cursor: pointer; }
+    .hero-search button:hover { background: var(--maroon-dark); }
+
+    /* Category chips */
+    .chips { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 28px; padding-bottom: 4px; }
+    .chip { flex-shrink: 0; padding: 8px 16px; border-radius: 999px; background: #fff; border: 1px solid var(--line);
+            text-decoration: none; font-size: 14px; font-weight: 500; transition: all .15s; }
+    .chip:hover { border-color: var(--maroon); color: var(--maroon); }
+    .chip.active { background: var(--maroon); border-color: var(--maroon); color: #fff; }
+
+    /* Stories (Spotlight) */
+    .stories { background: #fff; border-radius: 20px; padding: 18px 20px; margin-bottom: 28px; box-shadow: 0 2px 10px rgba(0,0,0,.04); }
+    .stories h2 { margin: 0 0 14px; font-size: 16px; }
+    .stories h2 small { font-weight: 400; color: var(--muted); }
+    .story-row { display: flex; gap: 22px; overflow-x: auto; }
+    .story { text-align: center; text-decoration: none; width: 84px; flex-shrink: 0; }
+    .story-ring { width: 76px; height: 76px; border-radius: 50%; padding: 3px; margin: 0 auto 6px; transition: transform .2s;
+                  background: conic-gradient(var(--gold), #e1306c, var(--maroon), var(--gold)); }
+    .story:hover .story-ring { transform: scale(1.07); }
+    .story-ring .avatar { width: 100%; height: 100%; border: 3px solid #fff; font-size: 20px; }
+    .story small { font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Avatars + category colors */
+    .avatar { border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; }
+    .cat-academic   { background: linear-gradient(135deg, #3b5bdb, #74c0fc); }
+    .cat-arts       { background: linear-gradient(135deg, #d6336c, #faa2c1); }
+    .cat-cultural   { background: linear-gradient(135deg, #f08c00, #ffd43b); }
+    .cat-service    { background: linear-gradient(135deg, #2f9e44, #8ce99a); }
+    .cat-recreation { background: linear-gradient(135deg, #7048e8, #b197fc); }
+    .cat-leadership { background: linear-gradient(135deg, #7a1f3d, #c9a227); }
+
+    /* Org cards */
+    .section-title { font-size: 18px; margin: 0 0 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+    .card { background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.05);
+            transition: transform .2s, box-shadow .2s; display: flex; flex-direction: column; }
+    .card:hover { transform: translateY(-5px); box-shadow: 0 12px 28px rgba(122,31,61,.15); }
+    .card:target { outline: 3px solid var(--gold); }
+    .cover { height: 80px; }
+    .card-body { padding: 0 20px 20px; flex: 1; display: flex; flex-direction: column; }
+    .card .avatar { width: 64px; height: 64px; font-size: 22px; border: 4px solid #fff; margin-top: -32px; }
+    .card h3 { margin: 10px 0 2px; font-size: 17px; }
+    .pill { display: inline-block; font-size: 12px; font-weight: 600; color: var(--maroon); background: #f6e9ee;
+            padding: 3px 10px; border-radius: 999px; }
+    .stats { display: flex; gap: 16px; margin: 12px 0; font-size: 13px; color: var(--muted); }
+    .stats strong { color: var(--text); font-size: 15px; }
+    .card p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; flex: 1; }
+    .meta { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+    .actions { display: flex; gap: 8px; }
+    .btn { flex: 1; text-align: center; padding: 10px; border-radius: 12px; text-decoration: none;
+           font-weight: 600; font-size: 14px; transition: opacity .15s; }
+    .btn:hover { opacity: .88; }
+    .btn-join { background: var(--maroon); color: #fff; }
+    .btn-ig { color: #fff; background: linear-gradient(45deg, #f09433, #e6683c, #dc2743, #cc2366, #bc1888); }
+    .list-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    .list-head .section-title { margin: 0; }
+    .sorts { display: flex; gap: 6px; }
+    .sorts a { padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 500; text-decoration: none;
+               color: var(--muted); background: #fff; border: 1px solid var(--line); }
+    .sorts a.active { color: #fff; background: var(--gold); border-color: var(--gold); }
+    .rising { display: inline-block; margin-left: 6px; font-size: 12px; font-weight: 600; color: #8a6d00;
+              background: #fff4cc; padding: 3px 10px; border-radius: 999px; }
+    .empty { text-align: center; color: var(--muted); padding: 50px; background: #fff; border-radius: 20px; }
+
+    /* Events feed */
+    .feed { max-width: 600px; margin: 0 auto; }
+    .post { background: #fff; border-radius: 20px; margin-bottom: 22px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+    .post-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; }
+    .post-head .avatar { width: 40px; height: 40px; font-size: 14px; }
+    .post-head strong { font-size: 14px; }
+    .post-banner { padding: 44px 24px; color: #fff; text-align: center; border-radius: 0; }
+    .post-banner .date { font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; opacity: .95; font-weight: 600; }
+    .post-banner h3 { margin: 8px 0 0; font-size: 26px; font-weight: 800; }
+    .post-body { padding: 16px; font-size: 14px; line-height: 1.5; }
+    .post-body .meta { margin: 10px 0 0; }
+    .filter { margin-bottom: 22px; }
+    .filter select { width: 100%; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line);
+                     background: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a href="/" class="logo">Marauder<span>Connect</span></a>
+    <div class="nav">
+      <a href="/" class="{% if active == 'orgs' %}active{% endif %}">Organizations</a>
+      <a href="/events" class="{% if active == 'events' %}active{% endif %}">Events</a>
+    </div>
+  </div>
+  <div class="container">
+    {% block content %}{% endblock %}
+  </div>
+</body>
+</html>
