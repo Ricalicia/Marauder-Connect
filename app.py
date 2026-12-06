@@ -56,7 +56,11 @@ def slugify(name):
 
 # ---------- Database ----------
 
-# Clubs loaded into the database. New rows here are added on the next start.
+# Orgs loaded into the database. New rows here are added on the next start.
+# Orgs that were removed from the list above. They are deleted on the next start,
+# along with their events, follows, and demo rep account.
+RETIRED_ORGS = ["Caribbean Student Association"]  # replaced by the real ISO
+
 SEED_ORGS = [
     # Real CSU organizations (verify details with each org)
     ("Illmatic Expression", "Arts", "A creative space to express yourself through poetry, stories, songs, and more.", None, None, None, 15, "illmaticexpression"),
@@ -68,7 +72,6 @@ SEED_ORGS = [
     ("Marauder Activity Board (MAB)", "Leadership", "Plans and hosts events and activities on campus.", None, None, None, 30, "mab_csu"),
     # Sample organizations (placeholder data for demo)
     ("Math Society", "Academic", "Problem-solving nights and tutoring.", "Wed 5 PM", "Math Bldg 204", "math@centralstate.edu", 12, None),
-    ("Caribbean Student Association", "Cultural", "Celebrating Caribbean culture on campus.", "Fri 6 PM", "Student Center", "csa@centralstate.edu", 18, None),
     ("Environmental Action Club", "Service", "Campus cleanups and sustainability projects.", "Sat 10 AM", "Ag Building", "green@centralstate.edu", 14, None),
     ("Chess Club", "Recreation", "Casual games and tournaments, all levels.", "Tue 8 PM", "Student Center", "chess@centralstate.edu", 8, None),
 ]
@@ -147,6 +150,10 @@ def init_db():
         (name, category, description, meeting_time, location, contact_email, member_count, instagram)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", SEED_ORGS)
 
+    for name in RETIRED_ORGS:
+        conn.execute("DELETE FROM User WHERE role = 'rep' AND email = ?", (f"{slugify(name)}@rep.demo",))
+        conn.execute("DELETE FROM Organization WHERE name = ?", (name,))  # events, follows cascade
+
     ids = {r["name"]: r["org_id"] for r in conn.execute("SELECT org_id, name FROM Organization")}
 
     if conn.execute("SELECT COUNT(*) FROM Event").fetchone()[0] == 0:
@@ -156,7 +163,6 @@ def init_db():
             VALUES (?, ?, ?, ?, ?, ?)""", [
             (ids["Math Society"], "Finals Study Jam", "Group study and free tutoring before exams. Snacks provided.", "2026-12-08", "17:00", "Math Bldg 204"),
             (ids["Chess Club"], "Finals Week Blitz Tournament", "Quick games to de-stress before exams.", "2026-12-09", "20:00", "Student Center"),
-            (ids["Caribbean Student Association"], "Caribbean Food Fest", "Taste dishes from across the islands.", "2026-12-11", "17:00", "Student Center"),
             (ids["Environmental Action Club"], "Campus Cleanup", "Gloves and bags provided. Meet at the Ag Building.", "2026-12-12", "10:00", "Ag Building"),
         ])
 
