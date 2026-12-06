@@ -103,6 +103,16 @@ def init_db():
     )
     """)
 
+    # Honors extension: counts how often each club is featured
+    conn.execute("""
+    CREATE TABLE IF NOT EXISTS Visibility (
+        org_id INTEGER PRIMARY KEY,
+        spotlight_views INTEGER NOT NULL DEFAULT 0,
+        discover_picks INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (org_id) REFERENCES Organization(org_id) ON DELETE CASCADE
+    )
+    """)
+
     if conn.execute("SELECT COUNT(*) FROM Organization").fetchone()[0] == 0:
         conn.executemany("""
             INSERT INTO Organization
@@ -145,6 +155,21 @@ def init_db():
     conn.close()
 
 
+# ---------- Fair visibility (honors extension) ----------
+
+SMALL_CLUB_LIMIT = 20  # clubs under this many members count as "small"
+
+
+def record_visibility(conn, org_ids, column):
+    # Adds 1 to a club's Spotlight or Discover count.
+    # Only these two column names are allowed, so nothing else can reach the SQL.
+    if column not in ("spotlight_views", "discover_picks"):
+        raise ValueError("unknown visibility column")
+    for org_id in org_ids:
+        conn.execute("INSERT OR IGNORE INTO Visibility (org_id) VALUES (?)", (org_id,))
+        conn.execute(f"UPDATE Visibility SET {column} = {column} + 1 WHERE org_id = ?", (org_id,))
+
+
 # ---------- Login helpers ----------
 
 def current_user():
@@ -160,7 +185,7 @@ def current_user():
 @app.context_processor
 def inject_user():
     # Makes "user" available in every template
-    return {"user": current_user()}
+    return {"user": current_user(), "small_limit": SMALL_CLUB_LIMIT}
 
 
 def login_required(view):
@@ -218,8 +243,12 @@ def directory():
     categories = [r["category"] for r in conn.execute(
         "SELECT DISTINCT category FROM Organization ORDER BY category")]
     spotlight = conn.execute(
-        "SELECT * FROM Organization WHERE member_count < 20 ORDER BY RANDOM() LIMIT 3"
-    ).fetchall()
+        "SELECT * FROM Organization WHERE member_count < ? ORDER BY RANDOM() LIMIT 3",
+        (SMALL_CLUB_LIMIT,)).fetchall()
+    if spotlight and not q and not category:
+        # Spotlight is only shown on the plain home page, so only count it there
+        record_visibility(conn, [o["org_id"] for o in spotlight], "spotlight_views")
+        conn.commit()
     followed = set()
     if session.get("user_id"):
         followed = {r["org_id"] for r in conn.execute(
@@ -418,6 +447,66 @@ def rep_dashboard():
     org_events = load_events(" AND Event.org_id = ?", (org_id,))
     return render_template("rep.html", org=org, followers=followers, events=org_events,
                            categories=categories, active="rep")
+
+
+# ---------- Honors extension pages ----------
+
+@app.route("/discover")
+def discover():
+    # Picks a random small club the student isn't following yet
+    conn = get_db()
+    params = [SMALL_CLUB_LIMIT]
+    sql = "SELECT * FROM Organization WHERE member_count < ?"
+    if session.get("user_id"):
+        sql += " AND org_id NOT IN (SELECT org_id FROM Follow WHERE user_id = ?)"
+        params.append(session["user_id"])
+    org = conn.execute(sql + " ORDER BY RANDOM() LIMIT 1", params).fetchone()
+    if org is None:
+        # Already following every small club: pick any small club
+        org = conn.execute("SELECT * FROM Organization WHERE member_count < ? ORDER BY RANDOM() LIMIT 1",
+                           (SMALL_CLUB_LIMIT,)).fetchone()
+    if org is None:
+        conn.close()
+        flash("There are no small clubs to discover right now.")
+        return redirect(url_for("directory"))
+    record_visibility(conn, [org["org_id"]], "discover_picks")
+    conn.commit()
+    conn.close()
+    flash(f"Meet {org['name']}! A smaller club worth checking out.")
+    return redirect(url_for("directory") + f"#org-{org['org_id']}")
+
+
+@app.route("/visibility")
+def visibility():
+    conn = get_db()
+    clubs = conn.execute("""
+        SELECT Organization.org_id, name, category, member_count,
+               COALESCE(spotlight_views, 0) AS spotlight_views,
+               COALESCE(discover_picks, 0) AS discover_picks
+        FROM Organization LEFT JOIN Visibility ON Visibility.org_id = Organization.org_id
+        ORDER BY member_count, name
+    """).fetchall()
+    top_small_first = conn.execute(
+        "SELECT name, member_count FROM Organization ORDER BY member_count ASC, name LIMIT 3").fetchall()
+    top_popular = conn.execute(
+        "SELECT name, member_count FROM Organization ORDER BY member_count DESC, name LIMIT 3").fetchall()
+    conn.close()
+
+    small = [c for c in clubs if c["member_count"] < SMALL_CLUB_LIMIT]
+    featured_total = sum(c["spotlight_views"] + c["discover_picks"] for c in clubs)
+    featured_small = sum(c["spotlight_views"] + c["discover_picks"] for c in small)
+    summary = {
+        "clubs": len(clubs),
+        "small": len(small),
+        "small_pct": round(100 * len(small) / len(clubs)) if clubs else 0,
+        "featured_total": featured_total,
+        "featured_small_pct": round(100 * featured_small / featured_total) if featured_total else 0,
+        "top_small_first_small": sum(1 for c in top_small_first if c["member_count"] < SMALL_CLUB_LIMIT),
+        "top_popular_small": sum(1 for c in top_popular if c["member_count"] < SMALL_CLUB_LIMIT),
+    }
+    return render_template("visibility.html", clubs=clubs, summary=summary,
+                           top_small_first=top_small_first, top_popular=top_popular,
+                           limit=SMALL_CLUB_LIMIT, active="visibility")
 
 
 @app.errorhandler(403)

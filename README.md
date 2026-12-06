@@ -8,14 +8,19 @@ A web app that helps Central State University students discover campus organizat
 - **Search** by name or description
 - **Category filters** (Academic, Arts, Cultural, Recreation, Service)
 - **Spotlight** that highlights smaller clubs as Instagram-style stories
-- **Fair ranking**: smaller clubs are listed first by default (A–Z and Most members also available)
-- **Rising badge** for clubs with fewer than 20 members
 - **Events board** showing upcoming events, filterable by club
 - **Contact links** to each club's email and Instagram
 - **Student accounts**: sign up, log in, and log out (passwords are stored hashed)
 - **Follow clubs** and see a personal "Following" page with upcoming events from those clubs
 - **Follower counts** shown on every club card
 - **Rep dashboard**: organization representatives log in to edit their club's profile, post events, and delete events
+
+### Honors extension: fair visibility
+
+- **Smaller-first ranking**: smaller clubs are listed first by default (A–Z and Most members also available)
+- **Rising badge** on clubs with fewer than 20 members
+- **Discover a new club**: a button that opens a random small club the student isn't following yet
+- **Visibility page** (`/visibility`): tracks how often each club appears in Spotlight or Discover, and compares the top of the list under smaller-first and popularity ranking
 
 ## Built with
 
@@ -54,7 +59,7 @@ The database (`marauder.db`) and sample data are created automatically the first
 python test_app.py
 ```
 
-The 13 automated tests use a temporary database, so your real data is never touched.
+The 17 automated tests use a temporary database, so your real data is never touched.
 
 ## Demo accounts
 
@@ -87,6 +92,7 @@ marauder-connect/
     ├── login.html
     ├── register.html
     ├── rep.html          # Rep dashboard
+    ├── visibility.html   # Fair visibility stats (honors extension)
     └── message.html      # Simple message page (e.g. access denied)
 ```
 
