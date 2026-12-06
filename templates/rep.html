@@ -16,7 +16,7 @@
 
 <div class="panel">
   <h2>Edit profile</h2>
-  <p class="sub">This is what students see on your club's card.</p>
+  <p class="sub">This is what students see on your org's card.</p>
   <form method="post">
     <input type="hidden" name="action" value="update_org">
     <div class="field"><label>Description</label><textarea name="description">{{ org.description or '' }}</textarea></div>
@@ -42,7 +42,7 @@
 
 <div class="panel">
   <h2>Post an event</h2>
-  <p class="sub">It will show in the Events feed and for everyone following your club.</p>
+  <p class="sub">It will show in the Events feed and for everyone following your org.</p>
   <form method="post">
     <input type="hidden" name="action" value="add_event">
     <div class="field"><label>Title</label><input name="title" required></div>

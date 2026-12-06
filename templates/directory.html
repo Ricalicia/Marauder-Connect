@@ -2,14 +2,14 @@
 {% block content %}
 <div class="hero">
   <h1>Find your people.</h1>
-  <p>Discover clubs and organizations at Central State.</p>
+  <p>Discover organizations at Central State.</p>
   <form class="hero-search" method="get">
-    <input name="q" placeholder="Search clubs, interests, activities..." value="{{ q }}">
+    <input name="q" placeholder="Search orgs, interests, activities..." value="{{ q }}">
     {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
     <input type="hidden" name="sort" value="{{ sort }}">
     <button type="submit">Search</button>
   </form>
-  <a class="discover-btn" href="/discover">Discover a new club</a>
+  <a class="discover-btn" href="/discover">Discover a new org</a>
 </div>
 
 <div class="chips">

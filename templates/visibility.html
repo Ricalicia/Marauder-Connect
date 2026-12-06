@@ -2,17 +2,17 @@
 {% block content %}
 <div class="hero">
   <h1>Fair visibility</h1>
-  <p>Most platforms rank by popularity, so big clubs stay on top. MarauderConnect puts smaller clubs first.</p>
+  <p>Most platforms rank by popularity, so big orgs stay on top. MarauderConnect puts smaller orgs first.</p>
 </div>
 
 <div class="summary-row">
-  <div class="stat"><strong>{{ summary.small }} of {{ summary.clubs }}</strong><span>clubs are small (under {{ limit }} members), {{ summary.small_pct }}% of all clubs</span></div>
+  <div class="stat"><strong>{{ summary.small }} of {{ summary.clubs }}</strong><span>orgs are small (under {{ limit }} members), {{ summary.small_pct }}% of all orgs</span></div>
   {% if summary.featured_total %}
-    <div class="stat"><strong>{{ summary.featured_small_pct }}%</strong><span>of {{ summary.featured_total }} Spotlight and Discover features went to small clubs</span></div>
+    <div class="stat"><strong>{{ summary.featured_small_pct }}%</strong><span>of {{ summary.featured_total }} Spotlight and Discover features went to small orgs</span></div>
   {% else %}
     <div class="stat"><strong>0</strong><span>Spotlight and Discover features so far; counts start as students visit</span></div>
   {% endif %}
-  <div class="stat"><strong>{{ summary.top_small_first_small }} vs {{ summary.top_popular_small }}</strong><span>small clubs in the top 3, smaller-first vs popularity ranking</span></div>
+  <div class="stat"><strong>{{ summary.top_small_first_small }} vs {{ summary.top_popular_small }}</strong><span>small orgs in the top 3, smaller-first vs popularity ranking</span></div>
 </div>
 
 <div class="panel">
@@ -31,10 +31,10 @@
 </div>
 
 <div class="panel">
-  <h2>Featured exposure by club</h2>
-  <p class="sub">How many times each club has appeared in Spotlight or been picked by Discover a new club. Counts grow as students use the site.</p>
+  <h2>Featured exposure by org</h2>
+  <p class="sub">How many times each org has appeared in Spotlight or been picked by Discover a new org. Counts grow as students use the site.</p>
   <table class="data-table">
-    <tr><th>Club</th><th class="num">Members</th><th class="num">Spotlight views</th><th class="num">Discover picks</th></tr>
+    <tr><th>Organization</th><th class="num">Members</th><th class="num">Spotlight views</th><th class="num">Discover picks</th></tr>
     {% for c in clubs %}
       <tr>
         <td>{{ c.name }}{% if c.member_count < limit %} <span class="rising">Rising</span>{% endif %}</td>

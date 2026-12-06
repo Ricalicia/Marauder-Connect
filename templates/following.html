@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="hero">
-  <h1>Your clubs</h1>
+  <h1>Your orgs</h1>
   <p>Organizations you follow and what they have coming up.</p>
 </div>
 
 {% if not orgs %}
-  <p class="empty">You're not following any clubs yet. <a href="/">Browse organizations</a> and tap Follow.</p>
+  <p class="empty">You're not following any orgs yet. <a href="/">Browse organizations</a> and tap Follow.</p>
 {% else %}
   <div class="stories">
-    <h2>Following <small>· {{ orgs|length }} club{{ '' if orgs|length == 1 else 's' }}</small></h2>
+    <h2>Following <small>· {{ orgs|length }} org{{ '' if orgs|length == 1 else 's' }}</small></h2>
     <div class="story-row">
       {% for org in orgs %}
         <a class="story" href="/#org-{{ org.org_id }}">
@@ -20,12 +20,12 @@
     </div>
   </div>
 
-  <h2 class="section-title">Upcoming events from your clubs</h2>
+  <h2 class="section-title">Upcoming events from your orgs</h2>
   <div class="feed">
     {% for e in events %}
       {% include "_event_post.html" %}
     {% else %}
-      <p class="empty">None of your clubs have upcoming events yet.</p>
+      <p class="empty">None of your orgs have upcoming events yet.</p>
     {% endfor %}
   </div>
 {% endif %}
