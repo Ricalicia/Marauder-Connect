@@ -48,6 +48,14 @@ A web app that helps Central State University students discover campus organizat
 
 The database (`marauder.db`) and sample data are created automatically the first time the app runs. To reset the data, delete `marauder.db` and run the app again.
 
+## Running the tests
+
+```
+python test_app.py
+```
+
+The 13 automated tests use a temporary database, so your real data is never touched.
+
 ## Demo accounts
 
 - **Students:** create an account with **Sign up**.
@@ -69,6 +77,7 @@ The database (`marauder.db`) and sample data are created automatically the first
 marauder-connect/
 ├── app.py              # Routes, database, accounts, and sample data
 ├── requirements.txt
+├── test_app.py         # Automated tests
 └── templates/
     ├── base.html         # Shared layout, styles, and navigation
     ├── directory.html    # Organizations page
