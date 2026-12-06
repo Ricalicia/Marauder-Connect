@@ -1,26 +1,26 @@
 # MarauderConnect
 
-A web app that helps Central State University students discover campus organizations. Smaller clubs are featured first so every organization gets seen.
+A web app that helps Central State University students discover campus organizations. Smaller orgs are featured first so every organization gets seen.
 
 ## Features
 
 - **Organization directory** with profile-style cards
 - **Search** by name or description
 - **Category filters** (Academic, Arts, Cultural, Recreation, Service)
-- **Spotlight** that highlights smaller clubs as Instagram-style stories
-- **Events board** showing upcoming events, filterable by club
-- **Contact links** to each club's email and Instagram
+- **Spotlight** that highlights smaller orgs as Instagram-style stories
+- **Events board** showing upcoming events, filterable by org
+- **Contact links** to each org's email and Instagram
 - **Student accounts**: sign up, log in, and log out (passwords are stored hashed)
-- **Follow clubs** and see a personal "Following" page with upcoming events from those clubs
-- **Follower counts** shown on every club card
-- **Rep dashboard**: organization representatives log in to edit their club's profile, post events, and delete events
+- **Follow orgs** and see a personal "Following" page with upcoming events from those orgs
+- **Follower counts** shown on every org card
+- **Rep dashboard**: organization representatives log in to edit their org's profile, post events, and delete events
 
 ### Honors extension: fair visibility
 
-- **Smaller-first ranking**: smaller clubs are listed first by default (A–Z and Most members also available)
-- **Rising badge** on clubs with fewer than 20 members
-- **Discover a new club**: a button that opens a random small club the student isn't following yet
-- **Visibility page** (`/visibility`): tracks how often each club appears in Spotlight or Discover, and compares the top of the list under smaller-first and popularity ranking
+- **Smaller-first ranking**: smaller orgs are listed first by default (A–Z and Most members also available)
+- **Rising badge** on orgs with fewer than 20 members
+- **Discover a new org**: a button that opens a random small org the student isn't following yet
+- **Visibility page** (`/visibility`): tracks how often each org appears in Spotlight or Discover, and compares the top of the list under smaller-first and popularity ranking
 
 ## Built with
 
@@ -64,7 +64,7 @@ The 17 automated tests use a temporary database, so your real data is never touc
 ## Demo accounts
 
 - **Students:** create an account with **Sign up**.
-- **Organization reps:** every club has a demo rep account. The email is the club name in lowercase with dashes, followed by `@rep.demo`, and the password is `marauder123`. For example:
+- **Organization reps:** every org has a demo rep account. The email is the org name in lowercase with dashes, followed by `@rep.demo`, and the password is `marauder123`. For example:
   - `chess-club@rep.demo`
   - `csu-acm-student-chapter@rep.demo`
   - `praise-in-motion@rep.demo`
@@ -88,7 +88,7 @@ marauder-connect/
     ├── directory.html    # Organizations page
     ├── events.html       # Events feed
     ├── _event_post.html  # One event post (reused on several pages)
-    ├── following.html    # A student's followed clubs and their events
+    ├── following.html    # A student's followed orgs and their events
     ├── login.html
     ├── register.html
     ├── rep.html          # Rep dashboard

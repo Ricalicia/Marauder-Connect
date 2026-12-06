@@ -45,6 +45,23 @@ class MarauderConnectTests(unittest.TestCase):
         return self.client.post("/login", data={"email": email, "password": password},
                                 follow_redirects=True)
 
+    # ---- setup ----
+    def test_restart_adds_new_clubs_without_losing_data(self):
+        self.sign_up()
+        self.client.post(f"/follow/{self.org_id('Chess Club')}")
+        db = sqlite3.connect(self.db_path)
+        try:
+            db.execute("DELETE FROM Organization WHERE name = 'Marauder Activity Board (MAB)'")   # pretend MAB is new
+            db.commit()
+        finally:
+            db.close()
+        app.init_db()                                                  # app restarts
+        self.assertEqual(self.query_one("SELECT COUNT(*) FROM Organization"), len(app.SEED_ORGS))
+        self.assertEqual(self.query_one("SELECT COUNT(*) FROM Follow"), 1)
+        self.assertEqual(self.query_one("SELECT COUNT(*) FROM User WHERE email = 'marauder-activity-board-mab@rep.demo'"), 1)
+        app.init_db()                                                  # restarting again adds no duplicates
+        self.assertEqual(self.query_one("SELECT COUNT(*) FROM Organization"), len(app.SEED_ORGS))
+
     # ---- public pages ----
     def test_pages_load(self):
         for url in ["/", "/events", "/login", "/register", "/?sort=az", "/?sort=popular"]:

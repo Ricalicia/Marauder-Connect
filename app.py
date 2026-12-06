@@ -24,7 +24,15 @@ DEMO_REP_PASSWORD = "marauder123"
 @app.template_filter("initials")
 def initials(name):
     # First letter of each word, up to 3: "Praise in Motion" -> "PIM"
-    return "".join(w[0] for w in name.split()[:3]).upper()
+    # A name ending in an abbreviation uses it: "Marauder Activity Board (MAB)" -> "MAB"
+    # A one-word name keeps up to 4 letters: "FCLA" -> "FCLA"
+    match = re.search(r"\(([A-Za-z]{2,4})\)\s*$", name)
+    if match:
+        return match.group(1).upper()
+    words = name.split()
+    if len(words) == 1:
+        return words[0][:4].upper()
+    return "".join(w[0] for w in words[:3]).upper()
 
 
 def pretty_date(value):
@@ -47,6 +55,24 @@ def slugify(name):
 
 
 # ---------- Database ----------
+
+# Clubs loaded into the database. New rows here are added on the next start.
+SEED_ORGS = [
+    # Real CSU organizations (verify details with each org)
+    ("Illmatic Expression", "Arts", "A creative space to express yourself through poetry, stories, songs, and more.", None, None, None, 15, "illmaticexpression"),
+    ("CSU ACM Student Chapter", "Academic", "Central State's chapter of the Association for Computing Machinery, exploring a wide range of computer science topics.", None, None, None, 25, "csu_acm_1887"),
+    ("HCASC Trivia Team", "Academic", "Central State's trivia team competing in the Honda Campus All-Star Challenge.", None, None, None, 10, "the_hcasc"),
+    ("Praise in Motion", "Arts", "A Christian praise dance organization that also hosts Bible study and events to help you grow in your relationship with God.", None, None, None, 20, "praise.inmotion"),
+    ("Family, Community & Leadership in Action (FCLA)", "Service", "A community service organization building family, community, and leadership through action.", None, None, None, 15, "fcla_centralstate"),
+    ("International Student Organization (ISO)", "Cultural", "Supports international students and celebrates cultures from around the world at Central State.", None, None, None, 25, "cstate_iso"),
+    ("Marauder Activity Board (MAB)", "Leadership", "Plans and hosts events and activities on campus.", None, None, None, 30, "mab_csu"),
+    # Sample organizations (placeholder data for demo)
+    ("Math Society", "Academic", "Problem-solving nights and tutoring.", "Wed 5 PM", "Math Bldg 204", "math@centralstate.edu", 12, None),
+    ("Caribbean Student Association", "Cultural", "Celebrating Caribbean culture on campus.", "Fri 6 PM", "Student Center", "csa@centralstate.edu", 18, None),
+    ("Environmental Action Club", "Service", "Campus cleanups and sustainability projects.", "Sat 10 AM", "Ag Building", "green@centralstate.edu", 14, None),
+    ("Chess Club", "Recreation", "Casual games and tournaments, all levels.", "Tue 8 PM", "Student Center", "chess@centralstate.edu", 8, None),
+]
+
 
 def get_db():
     conn = sqlite3.connect(DB)
@@ -113,22 +139,13 @@ def init_db():
     )
     """)
 
-    if conn.execute("SELECT COUNT(*) FROM Organization").fetchone()[0] == 0:
-        conn.executemany("""
-            INSERT INTO Organization
-            (name, category, description, meeting_time, location, contact_email, member_count, instagram)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", [
-            # Real CSU organizations (verify details with each org)
-            ("Illmatic Expression", "Arts", "A creative space to express yourself through poetry, stories, songs, and more.", None, None, None, 15, "illmaticexpression"),
-            ("CSU ACM Student Chapter", "Academic", "Central State's chapter of the Association for Computing Machinery, exploring a wide range of computer science topics.", None, None, None, 25, "csu_acm_1887"),
-            ("HCASC Trivia Team", "Academic", "Central State's trivia team competing in the Honda Campus All-Star Challenge.", None, None, None, 10, "the_hcasc"),
-            ("Praise in Motion", "Arts", "A Christian praise dance organization that also hosts Bible study and events to help you grow in your relationship with God.", None, None, None, 20, "praise.inmotion"),
-            # Sample organizations (placeholder data for demo)
-            ("Math Society", "Academic", "Problem-solving nights and tutoring.", "Wed 5 PM", "Math Bldg 204", "math@centralstate.edu", 12, None),
-            ("Caribbean Student Association", "Cultural", "Celebrating Caribbean culture on campus.", "Fri 6 PM", "Student Center", "csa@centralstate.edu", 18, None),
-            ("Environmental Action Club", "Service", "Campus cleanups and sustainability projects.", "Sat 10 AM", "Ag Building", "green@centralstate.edu", 14, None),
-            ("Chess Club", "Recreation", "Casual games and tournaments, all levels.", "Tue 8 PM", "Student Center", "chess@centralstate.edu", 8, None),
-        ])
+    # Adds any club from SEED_ORGS that isn't in the database yet.
+    # INSERT OR IGNORE skips names that already exist, so existing clubs,
+    # accounts, follows, and rep edits are never overwritten.
+    conn.executemany("""
+        INSERT OR IGNORE INTO Organization
+        (name, category, description, meeting_time, location, contact_email, member_count, instagram)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", SEED_ORGS)
 
     ids = {r["name"]: r["org_id"] for r in conn.execute("SELECT org_id, name FROM Organization")}
 
@@ -143,13 +160,15 @@ def init_db():
             (ids["Environmental Action Club"], "Campus Cleanup", "Gloves and bags provided. Meet at the Ag Building.", "2026-12-12", "10:00", "Ag Building"),
         ])
 
-    if conn.execute("SELECT COUNT(*) FROM User").fetchone()[0] == 0:
-        # One demo rep account per organization, e.g. chess-club@rep.demo
+    # One demo rep account per organization, e.g. chess-club@rep.demo
+    existing = {r["email"] for r in conn.execute("SELECT email FROM User WHERE role = 'rep'")}
+    missing = [(name, org_id) for name, org_id in ids.items()
+               if f"{slugify(name)}@rep.demo" not in existing]
+    if missing:
         demo_hash = generate_password_hash(DEMO_REP_PASSWORD)
         conn.executemany(
-            "INSERT INTO User (name, email, password_hash, role, org_id) VALUES (?, ?, ?, 'rep', ?)",
-            [(f"{name} Rep", f"{slugify(name)}@rep.demo", demo_hash, org_id)
-             for name, org_id in ids.items()])
+            "INSERT OR IGNORE INTO User (name, email, password_hash, role, org_id) VALUES (?, ?, ?, 'rep', ?)",
+            [(f"{name} Rep", f"{slugify(name)}@rep.demo", demo_hash, org_id) for name, org_id in missing])
 
     conn.commit()
     conn.close()
@@ -467,12 +486,12 @@ def discover():
                            (SMALL_CLUB_LIMIT,)).fetchone()
     if org is None:
         conn.close()
-        flash("There are no small clubs to discover right now.")
+        flash("There are no small orgs to discover right now.")
         return redirect(url_for("directory"))
     record_visibility(conn, [org["org_id"]], "discover_picks")
     conn.commit()
     conn.close()
-    flash(f"Meet {org['name']}! A smaller club worth checking out.")
+    flash(f"Meet {org['name']}! A smaller org worth checking out.")
     return redirect(url_for("directory") + f"#org-{org['org_id']}")
 
 
