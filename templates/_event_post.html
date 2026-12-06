@@ -1,0 +1,14 @@
+<div class="post">
+  <div class="post-head">
+    <div class="avatar cat-{{ e.category|lower }}">{{ e.org_name|initials }}</div>
+    <strong>{{ e.org_name }}</strong>
+  </div>
+  <div class="post-banner cat-{{ e.category|lower }}">
+    <div class="date">{{ e.pretty_date }}{% if e.pretty_time %} · {{ e.pretty_time }}{% endif %}</div>
+    <h3>{{ e.title }}</h3>
+  </div>
+  <div class="post-body">
+    {{ e.description }}
+    {% if e.location %}<div class="meta">{{ e.location }}</div>{% endif %}
+  </div>
+</div>

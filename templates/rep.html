@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="dash-head">
+  <div class="avatar cat-{{ org.category|lower }}">{{ org.name|initials }}</div>
+  <div>
+    <h1>{{ org.name }}</h1>
+    <span class="pill">{{ org.category }}</span>
+  </div>
+</div>
+
+<div class="stat-row">
+  <div class="stat"><strong>{{ followers }}</strong><span>followers</span></div>
+  <div class="stat"><strong>{{ org.member_count }}</strong><span>members</span></div>
+  <div class="stat"><strong>{{ events|length }}</strong><span>upcoming events</span></div>
+</div>
+
+<div class="panel">
+  <h2>Edit profile</h2>
+  <p class="sub">This is what students see on your club's card.</p>
+  <form method="post">
+    <input type="hidden" name="action" value="update_org">
+    <div class="field"><label>Description</label><textarea name="description">{{ org.description or '' }}</textarea></div>
+    <div class="row">
+      <div class="field"><label>Category</label>
+        <select name="category">
+          {% for c in categories %}<option {% if c == org.category %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="field"><label>Members</label><input type="number" name="member_count" min="0" value="{{ org.member_count }}"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Meeting time</label><input name="meeting_time" placeholder="e.g. Tue 6 PM" value="{{ org.meeting_time or '' }}"></div>
+      <div class="field"><label>Location</label><input name="location" value="{{ org.location or '' }}"></div>
+    </div>
+    <div class="row">
+      <div class="field"><label>Contact email</label><input type="email" name="contact_email" value="{{ org.contact_email or '' }}"></div>
+      <div class="field"><label>Instagram handle</label><input name="instagram" placeholder="without the @" value="{{ org.instagram or '' }}"></div>
+    </div>
+    <button class="btn-primary" type="submit">Save changes</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>Post an event</h2>
+  <p class="sub">It will show in the Events feed and for everyone following your club.</p>
+  <form method="post">
+    <input type="hidden" name="action" value="add_event">
+    <div class="field"><label>Title</label><input name="title" required></div>
+    <div class="field"><label>Description</label><textarea name="description"></textarea></div>
+    <div class="row">
+      <div class="field"><label>Date</label><input type="date" name="event_date" required></div>
+      <div class="field"><label>Start time</label><input type="time" name="start_time"></div>
+    </div>
+    <div class="field"><label>Location</label><input name="location"></div>
+    <button class="btn-primary" type="submit">Post event</button>
+  </form>
+</div>
+
+<div class="panel">
+  <h2>Your upcoming events</h2>
+  {% for e in events %}
+    <div class="event-item">
+      <div><strong>{{ e.title }}</strong><br><small>{{ e.pretty_date }}{% if e.pretty_time %} · {{ e.pretty_time }}{% endif %}{% if e.location %} · {{ e.location }}{% endif %}</small></div>
+      <form method="post" onsubmit="return confirm('Delete this event?');">
+        <input type="hidden" name="action" value="delete_event">
+        <input type="hidden" name="event_id" value="{{ e.event_id }}">
+        <button class="btn-delete" type="submit">Delete</button>
+      </form>
+    </div>
+  {% else %}
+    <p class="sub">No upcoming events yet.</p>
+  {% endfor %}
+</div>
+{% endblock %}

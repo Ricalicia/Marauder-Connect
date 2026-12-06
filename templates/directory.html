@@ -57,6 +57,7 @@
         </div>
         <div class="stats">
           <span><strong>{{ org.member_count }}</strong> members</span>
+          <span><strong>{{ org.followers }}</strong> follower{{ '' if org.followers == 1 else 's' }}</span>
           {% if org.meeting_time %}<span><strong>{{ org.meeting_time }}</strong></span>{% endif %}
         </div>
         <p>{{ org.description }}</p>
@@ -64,6 +65,13 @@
         <div class="actions">
           {% if org.contact_email %}
             <a class="btn btn-join" href="mailto:{{ org.contact_email }}">Email</a>
+          {% endif %}
+          {% if not user or user.role == 'student' %}
+            <form method="post" action="/follow/{{ org.org_id }}">
+              <button class="btn-follow {% if org.org_id in followed %}on{% endif %}" type="submit">
+                {% if org.org_id in followed %}Following{% else %}Follow{% endif %}
+              </button>
+            </form>
           {% endif %}
           {% if org.instagram %}
             <a class="btn btn-ig" href="https://instagram.com/{{ org.instagram }}" target="_blank">Instagram</a>

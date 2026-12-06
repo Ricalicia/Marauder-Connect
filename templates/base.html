@@ -79,7 +79,7 @@
     .card h3 { margin: 10px 0 2px; font-size: 17px; }
     .pill { display: inline-block; font-size: 12px; font-weight: 600; color: var(--maroon); background: #f6e9ee;
             padding: 3px 10px; border-radius: 999px; }
-    .stats { display: flex; gap: 16px; margin: 12px 0; font-size: 13px; color: var(--muted); }
+    .stats { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0; font-size: 13px; color: var(--muted); }
     .stats strong { color: var(--text); font-size: 15px; }
     .card p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; flex: 1; }
     .meta { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
@@ -113,6 +113,47 @@
     .filter { margin-bottom: 22px; }
     .filter select { width: 100%; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--line);
                      background: #fff; font: inherit; font-size: 15px; cursor: pointer; }
+
+    .nav { display: flex; align-items: center; flex-wrap: wrap; }
+    .nav a.signup { background: var(--gold); color: #fff; }
+    .flash { background: #fff4cc; color: #6b5200; border-radius: 14px; padding: 12px 16px; margin-bottom: 18px; font-size: 14px; }
+
+    /* Forms */
+    .panel { background: #fff; border-radius: 20px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,.05); margin-bottom: 24px; }
+    .panel h2 { margin: 0 0 4px; font-size: 20px; }
+    .panel .sub { color: var(--muted); font-size: 14px; margin: 0 0 18px; }
+    .auth { max-width: 420px; margin: 30px auto; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .field input, .field select, .field textarea { width: 100%; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px;
+                    font: inherit; font-size: 15px; background: #faf8f9; }
+    .field textarea { min-height: 80px; resize: vertical; }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--gold); background: #fff; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btn-primary { border: none; cursor: pointer; width: 100%; padding: 12px; border-radius: 12px; background: var(--maroon);
+                   color: #fff; font: inherit; font-weight: 600; font-size: 15px; }
+    .btn-primary:hover { background: var(--maroon-dark); }
+    .auth-switch { text-align: center; font-size: 14px; color: var(--muted); margin-top: 14px; }
+    .demo-note { font-size: 13px; color: var(--muted); background: var(--bg); border-radius: 12px; padding: 10px 14px; margin-top: 16px; }
+
+    /* Follow button */
+    .btn-follow { flex: 1; border: 2px solid var(--maroon); background: #fff; color: var(--maroon); border-radius: 12px;
+                  padding: 8px; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; width: 100%; }
+    .btn-follow.on { background: var(--maroon); color: #fff; }
+    .actions form { flex: 1; display: flex; }
+
+    /* Rep dashboard */
+    .dash-head { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+    .dash-head .avatar { width: 72px; height: 72px; font-size: 24px; }
+    .dash-head h1 { margin: 0; font-size: 26px; }
+    .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+    .stat { background: #fff; border-radius: 18px; padding: 18px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+    .stat strong { display: block; font-size: 26px; color: var(--maroon); }
+    .stat span { font-size: 13px; color: var(--muted); }
+    .event-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+    .event-item small { color: var(--muted); }
+    .btn-delete { border: none; background: #fdecec; color: #c92a2a; border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+    @media (max-width: 640px) { .row, .stat-row { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -121,9 +162,23 @@
     <div class="nav">
       <a href="/" class="{% if active == 'orgs' %}active{% endif %}">Organizations</a>
       <a href="/events" class="{% if active == 'events' %}active{% endif %}">Events</a>
+      {% if user %}
+        {% if user.role == 'rep' %}
+          <a href="/rep" class="{% if active == 'rep' %}active{% endif %}">My Org</a>
+        {% else %}
+          <a href="/following" class="{% if active == 'following' %}active{% endif %}">Following</a>
+        {% endif %}
+        <a href="/logout">Log out</a>
+      {% else %}
+        <a href="/login" class="{% if active == 'login' %}active{% endif %}">Log in</a>
+        <a href="/register" class="signup">Sign up</a>
+      {% endif %}
     </div>
   </div>
   <div class="container">
+    {% with messages = get_flashed_messages() %}
+      {% for m in messages %}<div class="flash">{{ m }}</div>{% endfor %}
+    {% endwith %}
     {% block content %}{% endblock %}
   </div>
 </body>
