@@ -59,6 +59,8 @@ class MarauderConnectTests(unittest.TestCase):
         self.assertEqual(self.query_one("SELECT COUNT(*) FROM Organization"), len(app.SEED_ORGS))
         self.assertEqual(self.query_one("SELECT COUNT(*) FROM Follow"), 1)
         self.assertEqual(self.query_one("SELECT COUNT(*) FROM User WHERE email = 'marauder-activity-board-mab@rep.demo'"), 1)
+        self.assertEqual(self.query_one("SELECT COUNT(*) FROM Organization WHERE name = ?",
+                                        (app.RETIRED_ORGS[0],)), 0)   # retired orgs stay gone
         app.init_db()                                                  # restarting again adds no duplicates
         self.assertEqual(self.query_one("SELECT COUNT(*) FROM Organization"), len(app.SEED_ORGS))
 
