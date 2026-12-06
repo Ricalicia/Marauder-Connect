@@ -9,6 +9,7 @@
     <input type="hidden" name="sort" value="{{ sort }}">
     <button type="submit">Search</button>
   </form>
+  <a class="discover-btn" href="/discover">Discover a new club</a>
 </div>
 
 <div class="chips">
@@ -31,6 +32,7 @@
         </a>
       {% endfor %}
     </div>
+    <a class="fair-link" href="/visibility">How MarauderConnect keeps things fair</a>
   </div>
 {% endif %}
 
@@ -53,7 +55,7 @@
         <h3>{{ org.name }}</h3>
         <div>
           <span class="pill">{{ org.category }}</span>
-          {% if org.member_count < 20 %}<span class="rising">Rising</span>{% endif %}
+          {% if org.member_count < small_limit %}<span class="rising">Rising</span>{% endif %}
         </div>
         <div class="stats">
           <span><strong>{{ org.member_count }}</strong> members</span>
